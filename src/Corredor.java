@@ -6,6 +6,8 @@ public class Corredor{
     final String nombre;
     final Color color;
     int x; 
+    private final Velocidad normal = new VelocidadNormal(); 
+    private Velocidad velocidad = normal;
 
     public Corredor(String nombre, int x, Color color ){
         this.nombre = nombre;
@@ -25,6 +27,11 @@ public class Corredor{
     //copiar() sin usar la interfaz clonable 
     public Corredor copiar(String name){
         return new Corredor(name, this.x, this.color);
+    }
+
+    public void acelerar(boolean activo){
+        velocidad = activo
+        ? new VelocidadRapida(normal) : normal; 
     }
 
 

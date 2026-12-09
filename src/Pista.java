@@ -23,6 +23,7 @@ public class Pista {
         this.meta = meta;
         corredores = new ArrayList<>();
         procesos = new LinkedHashSet<>(); 
+        primary = true; 
     }
 
     public int meta() {
