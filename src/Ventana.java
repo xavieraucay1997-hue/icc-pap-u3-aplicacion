@@ -50,7 +50,7 @@ public class Ventana extends JFrame {
         Timer refresco = new Timer(30, null);
         refresco.addActionListener(e -> {
             Pista.Vista vista = pista.vista();
-            int altura = Math.max(300, 45 + vista.corredores().size() + ALTO);
+            int altura = Math.max(300, 45 + vista.corredores().size() * ALTO);
 
             if(lienzo.getPreferredSize().height != altura){
                 lienzo.setPreferredSize(new Dimension(IZQ + pista.meta() + 65, altura));
@@ -64,6 +64,15 @@ public class Ventana extends JFrame {
             }
         });
         refresco.start();
+
+        JButton btnReiniciar = new JButton("Reiniciar ");
+        btnReiniciar.addActionListener(e->{
+            pista.reiniciar();
+            estado.setText("En carrera....");
+            refresco.restart();
+            lienzo.repaint();
+        });
+        controles.add(btnReiniciar); 
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         pack();
