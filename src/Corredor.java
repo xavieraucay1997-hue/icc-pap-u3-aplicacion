@@ -21,5 +21,11 @@ public class Corredor{
         return ThreadLocalRandom.current().nextInt(60,160);
     }
 
+    //Patron Prototype para clonar el corredor con un metodo explicito 
+    //copiar() sin usar la interfaz clonable 
+    public Corredor copiar(String name){
+        return new Corredor(name, this.x, this.color);
+    }
+
 
 }
