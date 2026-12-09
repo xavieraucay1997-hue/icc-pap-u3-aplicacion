@@ -19,8 +19,9 @@ public class Corredor{
         return ThreadLocalRandom.current().nextInt(3,12);
     }
 
-    public int pausa(){
-        return ThreadLocalRandom.current().nextInt(60,160);
+    public long pausa(){
+        //return ThreadLocalRandom.current().nextInt(60,160);
+        return velocidad.pausa();
     }
 
     //Patron Prototype para clonar el corredor con un metodo explicito 

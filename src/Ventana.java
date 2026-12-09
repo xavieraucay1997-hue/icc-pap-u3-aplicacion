@@ -68,7 +68,7 @@ public class Ventana extends JFrame {
         Timer refresco = new Timer(30, null);
         refresco.addActionListener(e -> {
             Pista.Vista vista = pista.vista();
-            actualizarMouse(vista); // <-- Faltaba esta llamada en el Timer
+            actualizarMouse(vista); 
             int altura = Math.max(300, 45 + vista.corredores().size() * ALTO);
 
             if (lienzo.getPreferredSize().height != altura) {

@@ -98,21 +98,27 @@ public class Pista {
         }
     }
 
-    public void reiniciar() {
-        ganador = null; 
-        iniciada = false; 
-        secuencia = 0; 
-
-        corredores.clear(); 
-        for (HiloCorredor proceso : procesos){
+    public synchronized void reiniciar() {
+        for (HiloCorredor proceso : procesos) {
             proceso.interrupt();
         }
         procesos.clear();
 
+        ganador = null;
+        iniciada = false;
+        secuencia = 0;
+
+        corredores.clear();
         corredores.add(new Corredor("A", 0, primary ? Color.BLUE : Color.RED));
-        corredores.add(new Corredor("A", 0, primary ? Color.YELLOW : Color.GREEN));
-        
+        corredores.add(new Corredor("B", 0, primary ? Color.YELLOW : Color.GREEN)); // <-- "B" en lugar de "A"
+
         primary = !primary;
         iniciar();
+    }
+
+    public synchronized void acelerar(String nombre) { 
+        for (Corredor corredor : corredores) {
+            corredor.acelerar(ganador == null && corredor.nombre.equals(nombre));
+        }
     }
 }
