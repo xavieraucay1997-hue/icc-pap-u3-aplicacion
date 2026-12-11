@@ -11,6 +11,7 @@ public class Pista {
     private final List<Corredor> corredores;
     private final Set<HiloCorredor> procesos;
     private final List<Bache> baches;
+    private final List<Poder> poderes;
     private boolean primary = true;
 
     private String ganador;
@@ -22,6 +23,7 @@ public class Pista {
         corredores = new ArrayList<>();
         procesos = new LinkedHashSet<>();
         baches = new ArrayList<>();
+        poderes = new ArrayList<>();
         primary = true;
     }
 
@@ -36,13 +38,20 @@ public class Pista {
         corredores.add(c);
     }
 
-    private void generarBaches() {
+    private void generarElementos() {
         baches.clear();
+        poderes.clear();
+        Poder.Tipo[] tipos = Poder.Tipo.values();
         for (int i = 0; i < corredores.size(); i++) {
-            int x1 = ThreadLocalRandom.current().nextInt(120, 280);
-            int x2 = ThreadLocalRandom.current().nextInt(320, meta - 90);
-            baches.add(new Bache(i, x1));
-            baches.add(new Bache(i, x2));
+            int bx1 = ThreadLocalRandom.current().nextInt(140, 290);
+            int bx2 = ThreadLocalRandom.current().nextInt(350, meta - 90);
+            baches.add(new Bache(i, bx1));
+            baches.add(new Bache(i, bx2));
+
+            int px1 = ThreadLocalRandom.current().nextInt(70, 200);
+            int px2 = ThreadLocalRandom.current().nextInt(260, meta - 150);
+            poderes.add(new Poder(i, px1, tipos[ThreadLocalRandom.current().nextInt(tipos.length)]));
+            poderes.add(new Poder(i, px2, tipos[ThreadLocalRandom.current().nextInt(tipos.length)]));
         }
     }
 
@@ -68,12 +77,50 @@ public class Pista {
         baches.add(new Bache(idxLider, pos));
     }
 
+    public synchronized void impulsar(String nombre) {
+        if (!iniciada || ganador != null) {
+            return;
+        }
+        for (Corredor c : corredores) {
+            if (c.nombre.equals(nombre)) {
+                c.impulsar(meta, LADO);
+                if (c.x + LADO >= meta) {
+                    ganador = c.nombre;
+                }
+                return;
+            }
+        }
+    }
+
+    public synchronized void activarEscudo(String nombre) {
+        if (!iniciada || ganador != null) {
+            return;
+        }
+        for (Corredor c : corredores) {
+            if (c.nombre.equals(nombre)) {
+                c.activarEscudo();
+                return;
+            }
+        }
+    }
+
+    public synchronized void lanzarEmp(String atacante) {
+        if (!iniciada || ganador != null) {
+            return;
+        }
+        for (Corredor c : corredores) {
+            if (!c.nombre.equals(atacante)) {
+                c.recibirEmp();
+            }
+        }
+    }
+
     public synchronized void iniciar() {
         if (iniciada) {
             return;
         }
 
-        generarBaches();
+        generarElementos();
         iniciada = true;
         for (Corredor c : corredores) {
             HiloCorredor proceso = new HiloCorredor(this, c);
@@ -89,6 +136,14 @@ public class Pista {
         c.x = Math.min(meta - LADO, c.x + c.paso());
 
         int idx = corredores.indexOf(c);
+        for (Poder p : poderes) {
+            if (p.carril == idx && p.colisiona(c.x + LADO)) {
+                p.activo = false;
+                aplicarPoder(c, p.tipo);
+                break;
+            }
+        }
+
         for (Bache b : baches) {
             if (b.carril == idx && b.colisiona(c.x + LADO)) {
                 b.activo = false;
@@ -103,23 +158,46 @@ public class Pista {
         return ganador == null;
     }
 
+    private void aplicarPoder(Corredor c, Poder.Tipo tipo) {
+        switch (tipo) {
+            case NITRO -> c.activarTurbo();
+            case ESCUDO -> c.activarEscudo();
+            case EMP -> {
+                for (Corredor otro : corredores) {
+                    if (otro != c) {
+                        otro.recibirEmp();
+                    }
+                }
+            }
+        }
+    }
+
     public synchronized long pausa(Corredor c) {
         return c.pausa();
     }
 
-    public record Estado(String nombre, int x, Color color, boolean enBache) {
+    public record Estado(String nombre, int x, Color color, boolean enBache, boolean enTurbo, boolean conEscudo) {
     }
 
     public record EstadoBache(int carril, int x, int ancho, boolean activo) {
     }
 
-    public record Vista(List<Estado> corredores, List<EstadoBache> baches, String ganador) {
+    public record EstadoPoder(int carril, int x, int ancho, Poder.Tipo tipo, boolean activo) {
+    }
+
+    public record Vista(
+            List<Estado> corredores,
+            List<EstadoBache> baches,
+            List<EstadoPoder> poderes,
+            String ganador) {
     }
 
     public synchronized Vista vista() {
         return new Vista(
-            corredores.stream().map(c -> new Estado(c.nombre, c.x, c.color, c.enBache())).toList(),
+            corredores.stream().map(c -> new Estado(
+                    c.nombre, c.x, c.color, c.enBache(), c.enTurbo(), c.conEscudo())).toList(),
             baches.stream().map(b -> new EstadoBache(b.carril, b.x, b.ancho, b.activo)).toList(),
+            poderes.stream().map(p -> new EstadoPoder(p.carril, p.x, p.ancho, p.tipo, p.activo)).toList(),
             ganador
         );
     }

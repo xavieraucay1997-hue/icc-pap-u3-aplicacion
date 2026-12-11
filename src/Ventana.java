@@ -8,6 +8,7 @@ import java.awt.Image;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -16,11 +17,16 @@ import java.io.IOException;
 import java.net.URL;
 
 import javax.imageio.ImageIO;
+import javax.swing.AbstractAction;
+import javax.swing.ActionMap;
+import javax.swing.InputMap;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.KeyStroke;
 import javax.swing.Timer;
 
 public class Ventana extends JFrame {
@@ -44,7 +50,7 @@ public class Ventana extends JFrame {
     public Ventana(Pista pista) {
         super("Carrera de hilos");
         this.pista = pista;
-        this.estado = new JLabel();
+        this.estado = new JLabel("Teclas: [D/W/S] A | [->/Arriba] B");
 
         lienzo = new JPanel() {
             @Override
@@ -73,6 +79,8 @@ public class Ventana extends JFrame {
                 colocarBacheConClic(e.getPoint());
             }
         });
+
+        configurarTeclado();
 
         add(new JScrollPane(lienzo), BorderLayout.CENTER);
 
@@ -112,7 +120,7 @@ public class Ventana extends JFrame {
         JButton btnReiniciar = new JButton("Reiniciar ");
         btnReiniciar.addActionListener(e -> {
             pista.reiniciar();
-            estado.setText("En carrera....");
+            estado.setText("Teclas: [D/W/S] A | [->/Arriba] B");
             refresco.restart();
             lienzo.repaint();
         });
@@ -121,6 +129,51 @@ public class Ventana extends JFrame {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         pack();
         setLocationRelativeTo(null);
+    }
+
+    private void configurarTeclado() {
+        InputMap im = getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        ActionMap am = getRootPane().getActionMap();
+
+        im.put(KeyStroke.getKeyStroke("released D"), "impulsarA");
+        am.put("impulsarA", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                pista.impulsar("A");
+            }
+        });
+
+        im.put(KeyStroke.getKeyStroke("released W"), "escudoA");
+        am.put("escudoA", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                pista.activarEscudo("A");
+            }
+        });
+
+        im.put(KeyStroke.getKeyStroke("released S"), "empA");
+        am.put("empA", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                pista.lanzarEmp("A");
+            }
+        });
+
+        im.put(KeyStroke.getKeyStroke("released RIGHT"), "impulsarB");
+        am.put("impulsarB", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                pista.impulsar("B");
+            }
+        });
+
+        im.put(KeyStroke.getKeyStroke("released UP"), "escudoB");
+        am.put("escudoB", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                pista.activarEscudo("B");
+            }
+        });
     }
 
     private void colocarBacheConClic(Point p) {
@@ -189,6 +242,28 @@ public class Ventana extends JFrame {
             }
         }
 
+        g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 12));
+        for (Pista.EstadoPoder p : vista.poderes()) {
+            if (p.activo()) {
+                int py = yAuto(p.carril()) + 3;
+                int px = IZQ + p.x();
+                Color cp = switch (p.tipo()) {
+                    case NITRO -> new Color(0, 195, 255);
+                    case ESCUDO -> new Color(57, 255, 20);
+                    case EMP -> new Color(190, 75, 255);
+                };
+                String letra = switch (p.tipo()) {
+                    case NITRO -> "N";
+                    case ESCUDO -> "E";
+                    case EMP -> "Z";
+                };
+                g.setColor(cp);
+                g.fillOval(px, py, p.ancho(), p.ancho());
+                g.setColor(Color.BLACK);
+                g.drawString(letra, px + 7, py + 15);
+            }
+        }
+
         g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 13));
         int i = 0;
         for (Pista.Estado c : vista.corredores()) {
@@ -200,7 +275,21 @@ public class Ventana extends JFrame {
             g.drawString(c.nombre(), 8, y + 18);
 
             Rectangle area = areaAuto(c, y);
+
+            if (c.enTurbo()) {
+                g.setColor(new Color(0, 195, 255, 190));
+                g.fillPolygon(
+                        new int[]{area.x - 18, area.x + 4, area.x + 4},
+                        new int[]{area.y + ALTO_AUTO / 2, area.y + 4, area.y + ALTO_AUTO - 4},
+                        3);
+            }
+
             g.drawImage(imagenAuto(c.color()), area.x, area.y, area.width, area.height, null);
+
+            if (c.conEscudo()) {
+                g.setColor(new Color(57, 255, 20));
+                g.drawRoundRect(area.x - 3, area.y - 3, area.width + 6, area.height + 6, 10, 10);
+            }
 
             if (c.enBache()) {
                 g.setColor(new Color(255, 200, 0));
