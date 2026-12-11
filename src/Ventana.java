@@ -1,13 +1,21 @@
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Image;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.event.MouseAdapter; 
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
+import java.io.File;
+import java.io.IOException;
+import java.net.URL;
 
+import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -20,8 +28,17 @@ public class Ventana extends JFrame {
     private final JPanel lienzo;
     private final JLabel estado;
 
-    private static final int IZQ = 65;
-    private static final int ALTO = 55;
+    private static final int IZQ = 95;
+    private static final int ALTO_FONDO = 427;
+    private static final int[] CARRILES = {76, 130, 184, 241, 297, 352};
+    private static final int ANCHO_AUTO = 64;
+    private static final int ALTO_AUTO = 28;
+
+    private final Image fondo = cargar("pista_meta.jpg");
+    private final Image autoRojo = cargar("auto_rojo.png");
+    private final Image autoVerde = cargar("auto_verde.png");
+    private final Image autoAzul = cargar("auto_azul.png");
+    private final Image autoAmarillo = cargar("auto_amarillo.png");
     private Point mouse;
 
     public Ventana(Pista pista) {
@@ -36,8 +53,8 @@ public class Ventana extends JFrame {
                 dibujar(g, pista.vista());
             }
         };
-        lienzo.setBackground(Color.WHITE);
-        lienzo.setPreferredSize(new Dimension(IZQ + pista.meta() + 65, 300));
+        lienzo.setBackground(new Color(18, 14, 38));
+        lienzo.setPreferredSize(new Dimension(IZQ + pista.meta() + 65, ALTO_FONDO));
 
         lienzo.addMouseMotionListener(new MouseMotionAdapter() {
             @Override
@@ -47,8 +64,8 @@ public class Ventana extends JFrame {
         });
         lienzo.addMouseListener(new MouseAdapter() {
             @Override
-            public void mouseExited(MouseEvent e) { 
-                mouse = null; 
+            public void mouseExited(MouseEvent e) {
+                mouse = null;
             }
         });
 
@@ -57,9 +74,7 @@ public class Ventana extends JFrame {
         JPanel controles = new JPanel();
         for (String name : new String[]{"A", "B"}) {
             JButton btnClonar = new JButton("Clonar " + name);
-            btnClonar.addActionListener(e -> {
-                pista.clonar(name);
-            });
+            btnClonar.addActionListener(e -> pista.clonar(name));
             controles.add(btnClonar);
         }
         controles.add(estado);
@@ -68,8 +83,8 @@ public class Ventana extends JFrame {
         Timer refresco = new Timer(30, null);
         refresco.addActionListener(e -> {
             Pista.Vista vista = pista.vista();
-            actualizarMouse(vista); 
-            int altura = Math.max(300, 45 + vista.corredores().size() * ALTO);
+            actualizarMouse(vista);
+            int altura = bloques(vista.corredores().size()) * ALTO_FONDO;
 
             if (lienzo.getPreferredSize().height != altura) {
                 lienzo.setPreferredSize(new Dimension(IZQ + pista.meta() + 65, altura));
@@ -98,41 +113,73 @@ public class Ventana extends JFrame {
         setLocationRelativeTo(null);
     }
 
-    private void dibujar(Graphics g, Pista.Vista vista) {
-        int metax = IZQ + pista.meta();
-
-        g.setColor(Color.BLACK);
-        g.drawString("Meta", metax - 15, 18);
-
-        g.setColor(Color.LIGHT_GRAY);
-        g.drawLine(metax, 25, metax, lienzo.getHeight());
-
-        int y = 35;
-        for (Pista.Estado c : vista.corredores()) {
-            g.setColor(Color.DARK_GRAY);
-            g.drawString(c.nombre(), 8, y + 19);
-
-            g.setColor(Color.LIGHT_GRAY);
-            g.drawLine(IZQ, y + 35, metax, y + 35);
-
-            g.setColor(c.color());
-            g.fillRect(IZQ + c.x(), y, Pista.LADO, Pista.LADO);
-
-            y += ALTO;
+    private static Image cargar(String nombre) {
+        try {
+            File archivo = new File("assets/" + nombre);
+            if (archivo.exists()) {
+                return ImageIO.read(archivo);
+            }
+            URL ruta = Ventana.class.getResource("/assets/" + nombre);
+            if (ruta != null) {
+                return ImageIO.read(ruta);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo leer la imagen: " + nombre, e);
         }
+        throw new IllegalStateException("No se encontro la imagen: " + nombre);
+    }
+
+    private Image imagenAuto(Color color) {
+        if (Color.RED.equals(color)) return autoRojo;
+        if (Color.GREEN.equals(color)) return autoVerde;
+        if (Color.BLUE.equals(color)) return autoAzul;
+        return autoAmarillo;
+    }
+
+    private static int bloques(int autos) {
+        return Math.max(1, (autos + CARRILES.length - 1) / CARRILES.length);
+    }
+
+    private static int yAuto(int i) {
+        return (i / CARRILES.length) * ALTO_FONDO + CARRILES[i % CARRILES.length] - ALTO_AUTO / 2;
+    }
+
+    private Rectangle areaAuto(Pista.Estado c, int y) {
+        return new Rectangle(IZQ + c.x() + Pista.LADO - ANCHO_AUTO, y, ANCHO_AUTO, ALTO_AUTO);
+    }
+
+    private void dibujar(Graphics graficos, Pista.Vista vista) {
+        Graphics2D g = (Graphics2D) graficos.create();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+        int ancho = IZQ + pista.meta() + 65;
+        for (int bloque = 0; bloque < bloques(vista.corredores().size()); bloque++) {
+            g.drawImage(fondo, 0, bloque * ALTO_FONDO, ancho, ALTO_FONDO, null);
+        }
+
+        g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 13));
+        int i = 0;
+        for (Pista.Estado c : vista.corredores()) {
+            int y = yAuto(i++);
+
+            g.setColor(new Color(0, 0, 0, 180));
+            g.fillRoundRect(4, y + 5, 50, 18, 8, 8);
+            g.setColor(Color.WHITE);
+            g.drawString(c.nombre(), 8, y + 18);
+
+            Rectangle area = areaAuto(c, y);
+            g.drawImage(imagenAuto(c.color()), area.x, area.y, area.width, area.height, null);
+        }
+        g.dispose();
     }
 
     private void actualizarMouse(Pista.Vista vista) {
         String seleccionado = null;
-        int y = 35;
+        int i = 0;
         for (Pista.Estado c : vista.corredores()) {
-            Rectangle cuadrado = new Rectangle(
-                IZQ + c.x(), y, Pista.LADO, Pista.LADO);
-
-            if (mouse != null && cuadrado.contains(mouse)) {
+            if (mouse != null && areaAuto(c, yAuto(i++)).contains(mouse)) {
                 seleccionado = c.nombre();
             }
-            y += ALTO;
         }
         pista.acelerar(seleccionado);
     }
