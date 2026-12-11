@@ -67,6 +67,11 @@ public class Ventana extends JFrame {
             public void mouseExited(MouseEvent e) {
                 mouse = null;
             }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                colocarBacheConClic(e.getPoint());
+            }
         });
 
         add(new JScrollPane(lienzo), BorderLayout.CENTER);
@@ -77,6 +82,11 @@ public class Ventana extends JFrame {
             btnClonar.addActionListener(e -> pista.clonar(name));
             controles.add(btnClonar);
         }
+
+        JButton btnBache = new JButton("Lanzar Bache");
+        btnBache.addActionListener(e -> pista.lanzarBacheAlLider());
+        controles.add(btnBache);
+
         controles.add(estado);
         add(controles, BorderLayout.SOUTH);
 
@@ -111,6 +121,17 @@ public class Ventana extends JFrame {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         pack();
         setLocationRelativeTo(null);
+    }
+
+    private void colocarBacheConClic(Point p) {
+        int total = pista.vista().corredores().size();
+        for (int i = 0; i < total; i++) {
+            int y = yAuto(i);
+            if (p.y >= y - 10 && p.y <= y + ALTO_AUTO + 10) {
+                pista.agregarBache(i, p.x - IZQ);
+                return;
+            }
+        }
     }
 
     private static Image cargar(String nombre) {
@@ -157,6 +178,17 @@ public class Ventana extends JFrame {
             g.drawImage(fondo, 0, bloque * ALTO_FONDO, ancho, ALTO_FONDO, null);
         }
 
+        for (Pista.EstadoBache b : vista.baches()) {
+            if (b.activo()) {
+                int by = yAuto(b.carril()) + ALTO_AUTO - 10;
+                int bx = IZQ + b.x();
+                g.setColor(new Color(255, 110, 0));
+                g.fillOval(bx, by, b.ancho(), 12);
+                g.setColor(new Color(20, 10, 15));
+                g.fillOval(bx + 4, by + 2, b.ancho() - 8, 8);
+            }
+        }
+
         g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 13));
         int i = 0;
         for (Pista.Estado c : vista.corredores()) {
@@ -169,6 +201,11 @@ public class Ventana extends JFrame {
 
             Rectangle area = areaAuto(c, y);
             g.drawImage(imagenAuto(c.color()), area.x, area.y, area.width, area.height, null);
+
+            if (c.enBache()) {
+                g.setColor(new Color(255, 200, 0));
+                g.drawString("BACHE!", area.x + 6, area.y - 3);
+            }
         }
         g.dispose();
     }
